@@ -1326,3 +1326,28 @@ def program_dir():
     return PROGRAM_DIR
     
     
+# ----------------------------------------------------------------------
+# Sicherheitsnetz ans Ende: test_journey_safety.py laeuft NACH allen
+# anderen Tests, damit es beweisen kann, dass die GESAMTE Suite die
+# reale Umgebung unangetastet laesst (nicht nur die Tests davor).
+#
+# Nur EINMAL pro Lauf (nicht pro Test), weil _dir_fingerprint rekursiv
+# hasht und bei jedem Test die Suite um Sekunden verlangsamen wuerde.
+# ----------------------------------------------------------------------
+_LAST_TEST_FILES = ("test_journey_safety.py::",)
+
+
+def pytest_collection_modifyitems(config, items):
+    """Sortiert die Tests aus _LAST_TEST_FILES ans Ende der Testliste."""
+    last = []
+    others = []
+    for item in items:
+        if any(item.nodeid.startswith(p) for p in _LAST_TEST_FILES):
+            last.append(item)
+        else:
+            others.append(item)
+    items[:] = others + last
+    
+    
+    
+    
