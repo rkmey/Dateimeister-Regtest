@@ -1,0 +1,232 @@
+<config_files>
+  <camera name="Z7" usedate="20261205-03:29:16">
+    <type name="JPEG">
+      <suffix name="JPG">
+        <process_image process="JPEG" />
+      </suffix>
+      <subdir subdir="jpeg" />
+    </type>
+    <type name="RAW">
+      <suffix name="RW2">
+        <process_image process="JPEG" />
+      </suffix>
+      <subdir subdir="nef" />
+    </type>
+    <type name="MP4">
+      <suffix name="MP4">
+        <process_image process="JPEG" />
+      </suffix>
+      <subdir subdir="video" />
+    </type>
+    <type name="MOV">
+      <suffix name="MOV">
+        <process_image process="VIDEO" />
+      </suffix>
+      <subdir subdir="video" />
+    </type>
+  </camera>
+  <camera name="OTHER" usedate="20261209-01:33:11">
+    <type name="JPEG">
+      <suffix name="JPG">
+        <process_image process="JPEG" />
+      </suffix>
+      <suffix name="JPEG">
+        <process_image process="JPEG" />
+      </suffix>
+      <subdir subdir="jpeg" />
+    </type>
+    <type name="RAW">
+      <suffix name="RW2">
+        <process_image process="RAW" />
+      </suffix>
+      <suffix name="NEF">
+        <process_image process="USE_JPEG" />
+      </suffix>
+      <subdir subdir="raw" />
+      <suffix name="RAF">
+        <process_image process="RAW" />
+      </suffix>
+    </type>
+    <type name="VIDEO">
+      <suffix name="MP4">
+        <process_image process="VIDEO" />
+      </suffix>
+      <suffix name="MOV">
+        <process_image process="VIDEO" />
+      </suffix>
+      <suffix name="AVI">
+        <process_image process="VIDEO" />
+      </suffix>
+      <subdir subdir="video" />
+    </type>
+  </camera>
+  <indir name="c:/fotos/dateimeister" usedate="20261012-22:48:09">
+    <type name="JPEG" num_images="49">
+      <config_file filename="c:/arbeit/python/dateimeister_vor_git/daten/config/cfg_other_jpeg_test6.xml" usedate="20240125-22:48:56" num_images="49" />
+      <config_file filename="c:/arbeit/python/dateimeister_vor_git/daten/config/333.xml" usedate="20240212-17:05:25" num_images="49" />
+      <config_file filename="c:/arbeit/python/dateimeister_vor_git/daten/config/cfg_other_jpeg.xml" usedate="20240217-00:18:14" num_images="49" />
+      <config_file filename="c:/arbeit/python/dateimeister_vor_git/daten/config/cfg_other_jpeg_test7.xml" usedate="20251001-23:45:58" num_images="49" />
+    </type>
+    <type name="VIDEO" num_images="12">
+      <config_file filename="c:/arbeit/python/dateimeister_vor_git/daten/config/ccc-video.xml" usedate="20240217-00:31:40" num_images="11" />
+      <config_file filename="c:/arbeit/python/dateimeister_vor_git/daten/config/cfg_other_video_1.xml" usedate="20251010-15:21:21" num_images="12" />
+    </type>
+    <type name="RAW" num_images="7">
+      <config_file filename="c:/arbeit/python/dateimeister_vor_git/daten/config/cfg_other_raw_1.xml" usedate="20251010-15:18:43" num_images="7" />
+    </type>
+  </indir>
+  <camera name="LEICA" usedate="20261208-17:52:31">
+    <type name="RAW">
+      <suffix name="RRR">
+        <process_image process="USE_JPEG" />
+      </suffix>
+      <subdir subdir="raw" />
+      <suffix name="RAF">
+        <process_image process="RAW" />
+      </suffix>
+      <suffix name="RW2">
+        <process_image process="RAW" />
+      </suffix>
+      <suffix name="NEF">
+        <process_image process="RAW" />
+      </suffix>
+    </type>
+    <type name="JPEG">
+      <suffix name="JPEG">
+        <process_image process="JPEG" />
+      </suffix>
+      <subdir subdir="JPEG" />
+      <suffix name="JPG">
+        <process_image process="JPEG" />
+      </suffix>
+      <suffix name="PNG">
+        <process_image process="JPEG" />
+      </suffix>
+    </type>
+    <type name="VIDEO">
+      <suffix name="MP4">
+        <process_image process="VIDEO" />
+      </suffix>
+      <subdir subdir="VIDEO" />
+      <suffix name="MOV">
+        <process_image process="VIDEO" />
+      </suffix>
+      <suffix name="AVI">
+        <process_image process="VIDEO" />
+      </suffix>
+    </type>
+  </camera>
+  <camera name="DIATISCH" usedate="20261123-23:22:49">
+    <type name="JPEG">
+      <suffix name="JPG">
+        <process_image process="JPEG" />
+      </suffix>
+      <suffix name="JPEG">
+        <process_image process="JPEG" />
+      </suffix>
+      <subdir subdir="jpeg" />
+    </type>
+  </camera>
+  <camera name="FUJI" usedate="20261207-20:25:51">
+    <type name="JPEG">
+      <suffix name="JPG">
+        <process_image process="JPEG" />
+      </suffix>
+      <subdir subdir="fotos" />
+      <suffix name="JPEG">
+        <process_image process="JPEG" />
+      </suffix>
+      <suffix name="PNG">
+        <process_image process="JPEG" />
+      </suffix>
+    </type>
+    <type name="VIDEO">
+      <suffix name="MOV">
+        <process_image process="VIDEO" />
+      </suffix>
+      <subdir subdir="VIDEO" />
+      <suffix name="MP4">
+        <process_image process="VIDEO" />
+      </suffix>
+      <suffix name="AVI">
+        <process_image process="VIDEO" />
+      </suffix>
+    </type>
+    <type name="RAW">
+      <suffix name="RAF">
+        <process_image process="RAW" />
+      </suffix>
+      <subdir subdir="RAW" />
+      <suffix name="RW2">
+        <process_image process="RAW" />
+      </suffix>
+      <suffix name="NEF">
+        <process_image process="RAW" />
+      </suffix>
+    </type>
+  </camera>
+  <indir name="c:/arbeit/python/dateimeister-testdaten/fotos" usedate="20261214-17:57:05">
+    <type name="JPEG-RAW-VIDEO" num_images="99">
+      <config_file filename="c:/arbeit/python/dateimeister-testdaten/daten/config/regtest-config.xml" usedate="20261101-01:26:47" num_images="99" />
+      <config_file filename="c:/arbeit/python/dateimeister-testdaten/daten/config/test2-config.xml" usedate="20261101-22:56:15" num_images="99" />
+      <config_file filename="c:/arbeit/python/dateimeister-testdaten/daten/config/test4-config.xml" usedate="20261104-00:17:52" num_images="99" />
+      <config_file filename="c:/arbeit/python/dateimeister-testdaten/daten/config/dateimeister_configfiles_reg.xml" usedate="20261214-17:56:42" num_images="99" />
+    </type>
+    <type name="JPEG" num_images="50">
+      <config_file filename="c:/arbeit/python/dateimeister-testdaten/daten/config/test-config.xml" usedate="20261030-23:50:57" num_images="50" />
+    </type>
+    <type name="RAW" num_images="36">
+      <config_file filename="c:/arbeit/python/dateimeister-testdaten/daten/config/test-config.xml" usedate="20261030-23:45:59" num_images="36" />
+    </type>
+  </indir>
+  <indir name="//synology/photo" usedate="20261029-02:29:20" />
+  <indir name="c:/fotos" usedate="20261012-22:43:38" />
+  <indir name="c:/" usedate="20261012-23:04:35" />
+  <camera name="CALL" usedate="20261206-15:58:11">
+    <type name="TALL">
+      <suffix name="JPG">
+        <process_image process="JPEG" />
+      </suffix>
+      <subdir subdir="" />
+      <suffix name="JPEG">
+        <process_image process="JPEG" />
+      </suffix>
+      <suffix name="NEF">
+        <process_image process="RAW" />
+      </suffix>
+      <suffix name="RAF">
+        <process_image process="RAW" />
+      </suffix>
+      <suffix name="MOV">
+        <process_image process="VIDEO" />
+      </suffix>
+      <suffix name="AVI">
+        <process_image process="VIDEO" />
+      </suffix>
+      <suffix name="MP4">
+        <process_image process="VIDEO" />
+      </suffix>
+      <suffix name="PNG">
+        <process_image process="JPEG" />
+      </suffix>
+    </type>
+  </camera>
+  <outdir name="c:/arbeit/python/dateimeister-testdaten/fotos-target" usedate="20261206-17:35:38" />
+  <indir name="c:/arbeit/python/dateimeister-testdaten/fotos-target/video" usedate="20261029-02:00:54" />
+  <indir name="c:/arbeit/python/dateimeister-testdaten/fotos-target/jpeg" usedate="20261029-02:07:57" />
+  <outdir name="c:/arbeit/python/dateimeister-testdaten/fotos-target/jpeg" usedate="20261029-02:01:17" />
+  <outdir name="c:/arbeit/python/dateimeister-testdaten/fotos-target/video" usedate="20261029-02:01:29" />
+  <outdir name="c:/arbeit/python/dateimeister-testdaten/fotos-target/raw" usedate="20261029-02:03:04" />
+  <outdir name="c:/arbeit/python/dateimeister" usedate="20261029-02:07:57" />
+  <outdir name="c:/arbeit/python/dateimeister-testdaten/regtest-daten" usedate="20261030-00:39:43" />
+  <outdir name="c:/arbeit/python/dateimeister-testdaten/regtest/regtest-daten" usedate="20261030-12:15:04" />
+  <indir name="c:/arbeit/python/dateimeister-testdaten/regtest/regtest-daten" usedate="20261030-12:17:21" />
+  <outdir name="c:/arbeit/python/dateimeister-testdaten/regtest/regtest-images" usedate="20261030-14:27:33" />
+  <indir name="c:/arbeit/python/dateimeister-testdaten/regtest/regtest-images" usedate="20261030-16:22:26" />
+  <outdir name="c:/arbeit/python/temp" usedate="20261126-23:08:00" />
+  <indir name="c:/fotos/zeichnungen" usedate="20261206-17:26:08" />
+  <indir name="//synology/photo/bilder/covid19" usedate="20261203-22:11:56" />
+  <indir name="//hugo123/zzz/fotos/zeichnungen" usedate="20261207-14:56:51" />
+  <outdir name="//hugo123/zzz/fotos/zeichnungen/vorlagen" usedate="20261207-22:50:26" />
+  <outdir name="c:/arbeit/python/dateimeister-testdaten/daten/nas" usedate="20261214-17:57:05" />
+</config_files>

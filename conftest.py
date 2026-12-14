@@ -9,6 +9,7 @@ Verzeichnislayout (relativ zu dieser Datei):
         test_camera_dialog.py
         test_fsimage.py
         test_fsvideo.py
+        ...
         artifacts/              <- alles, was die Tests erzeugen
             datadir/
                 daten/config/
@@ -23,7 +24,8 @@ Die Tests schreiben NIE ins Dateimeister-Programmverzeichnis und nie
 in den echten Config-Baum. Alles landet unter artifacts/.
 
 Wichtig für unbeaufsichtigte Läufe (Nachtlauf):
-    * messagebox.showinfo / showwarning / showerror werden global gemockt
+    * messagebox.showinfo / showwarning / showerror / askyesno werden
+      global gemockt
     * tools.info_box wird global gemockt
     * nach jedem Test wird geprüft, ob noch Tk-Toplevel offen sind
       und ggf. eine Warnung mit Testname + Fenstertitel geloggt
@@ -31,6 +33,21 @@ Wichtig für unbeaufsichtigte Läufe (Nachtlauf):
 Voraussetzungen:
     pip install pytest pytest-timeout pillow
     Auf Linux: xvfb-run pytest
+
+Projektverzeichnis-Bootstrap (Suchreihenfolge, erster Treffer mit
+Undo_Redo.py gewinnt):
+    1. Umgebungsvariable PROGRAM_HOME
+    2. Umgebungsvariable DATEIMEISTER_PROJECT
+    3. regtest-Verzeichnis selbst
+    4. Nachbarordner ../Dateimeister
+    5. Grosseltern-Nachbar ../../Dateimeister
+
+Sandbox-Waechter: nach der Session wird geprueft, dass im
+Projektverzeichnis (PROGRAM_DIR) keine Datei angelegt, veraendert oder
+geloescht wurde (siehe _project_dir_untouched-Fixture).
+
+Sicherheitsnetz ans Ende: test_journey_safety.py laeuft NACH allen
+anderen Tests (siehe pytest_collection_modifyitems).
 """
 
 import os
@@ -43,6 +60,37 @@ import tkinter as tk
 import pytest
 
 
+# ---------------------------------------------------------------------------
+# Projektverzeichnis in sys.path - erste Kandidaten mit Undo_Redo.py
+# ---------------------------------------------------------------------------
+_HERE = os.path.dirname(os.path.abspath(__file__))
+
+_CANDIDATES = [
+    os.environ.get("PROGRAM_HOME"),
+    os.environ.get("DATEIMEISTER_PROJECT"),
+    _HERE,
+    os.path.join(os.path.dirname(_HERE), "Dateimeister"),
+    os.path.join(os.path.dirname(os.path.dirname(_HERE)), "Dateimeister"),
+]
+
+_PROJECT = next(
+    (p for p in _CANDIDATES
+     if p and os.path.isdir(p)
+     and os.path.isfile(os.path.join(p, "Undo_Redo.py"))),
+    None,
+)
+
+if _PROJECT and _PROJECT not in sys.path:
+    sys.path.insert(0, _PROJECT)
+
+# Klartext fuer die Fehlersuche, falls der Bootstrap ins Leere laeuft
+if _PROJECT is None:
+    print("[conftest] WARNUNG: Kein Projektverzeichnis gefunden. "
+          "Kandidaten: %r" % (_CANDIDATES,))
+else:
+    print("[conftest] PROGRAM_DIR  = %s" % _PROJECT)
+
+
 # ----------------------------------------------------------------------
 # Pfade
 # ----------------------------------------------------------------------
@@ -50,7 +98,7 @@ REGTest_DIR    = os.path.dirname(os.path.abspath(__file__))
 TESTDATEN_DIR  = os.path.dirname(REGTest_DIR)
 ARTIFACTS_DIR  = os.path.join(REGTest_DIR, "artifacts")
 
-PROGRAM_DIR = os.environ.get(
+PROGRAM_DIR = _PROJECT or os.environ.get(
     "DATEIMEISTER_HOME",
     os.path.join(os.path.dirname(TESTDATEN_DIR), "Dateimeister"),
 )
@@ -71,6 +119,8 @@ _messagebox_calls = []
 def _make_mb_stub(kind):
     def _stub(*args, **kwargs):
         _messagebox_calls.append((kind, args, kwargs))
+        if kind == "askyesno":
+            return True
         return "ok"
     return _stub
 
@@ -82,6 +132,7 @@ def _global_messagebox_mock(monkeypatch):
     monkeypatch.setattr(mb, "showinfo", _make_mb_stub("info"))
     monkeypatch.setattr(mb, "showwarning", _make_mb_stub("warning"))
     monkeypatch.setattr(mb, "showerror", _make_mb_stub("error"))
+    monkeypatch.setattr(mb, "askyesno", _make_mb_stub("askyesno"))
     yield _messagebox_calls
 
 
@@ -265,27 +316,10 @@ def test_raw(sandbox):
 
 # ----------------------------------------------------------------------
 # Mini-Thumbnail fuer MyFSImage / MyFSVideo
-#
-# process_type ist die einzige Typinformation. Sie entspricht dem
-# <process_image process="..."/> aus der Kamera-Konfiguration:
-#     "JPEG"     -> STILL
-#     "USE_JPEG" -> STILL (mit Fallback auf RAW in der Detailansicht)
-#     "VIDEO"    -> VIDEO
-#     "RAW"      -> RAW
 # ----------------------------------------------------------------------
 class MiniThumbnail:
-    """Minimaler Ersatz fuer tools.MyThumbnail.
+    """Minimaler Ersatz fuer tools.MyThumbnail."""
 
-    MyFSImage und MyFSVideo rufen im Konstruktor und in den
-    Event-Handlern nur diese Methoden auf:
-        - getState / setState
-        - get_process_type / set_process_type
-        - is_video / is_raw
-        - getShowfile / getFile
-        - get_filectime
-        - get_filesize
-        - metadata (Attribut)
-    """
     def __init__(self, file, process_type=None, state=1, metadata=None,
                  showfile=None):
         from datetime import datetime
@@ -341,10 +375,10 @@ class MiniThumbnail:
     def get_filesize(self):
         return self._size
 
+
 # ----------------------------------------------------------------------
 # Fake Player
 # ----------------------------------------------------------------------
-
 class FakePlayer:
     """Minimaler Ersatz für VideoPlayer. Zählt pstop/destroy-Aufrufe."""
     def __init__(self, file="", running=False):
@@ -363,7 +397,7 @@ class FakePlayer:
 
     def destroy(self):
         self.destroy_calls += 1
-        
+
 
 @pytest.fixture
 def mini_thumbnail(test_image):
@@ -417,10 +451,7 @@ def raw_thumbnail(test_raw):
 @pytest.fixture
 def raw_thumbnail_use_jpeg(test_raw):
     """MiniThumbnail, das aussieht wie STILL, aber process_type=USE_JPEG
-    hat. Entspricht dem Fall, in dem der Canvas keinen Begleit-JPEG
-    gefunden hat und ein blaues Rechteck gezeichnet wurde. is_raw() ist
-    False; MyFSImage soll anhand von process_type selbst herausfinden,
-    dass die Datei eigentlich RAW ist."""
+    hat."""
     import tools
     return MiniThumbnail(test_raw, process_type="USE_JPEG",
                          state=tools.INCLUDE)
@@ -484,11 +515,7 @@ def fake_rawpy_loader_failing(monkeypatch):
 
 @pytest.fixture
 def fake_rawpy_loader_no_embedded(monkeypatch):
-    """Wie fake_rawpy_loader, aber load_raw_embedded liefert None.
-
-    Fuer den Test, dass MyFSImage bei USE_JPEG ohne Begleit-JPEG und
-    ohne RAW eine Warnung zeigt und das Fenster nicht oeffnet.
-    """
+    """Wie fake_rawpy_loader, aber load_raw_embedded liefert None."""
     fake = FakeRawpyLoader(embedded_returns_none=True)
     monkeypatch.setitem(sys.modules, "rawpy_loader", fake)
     return fake
@@ -544,8 +571,6 @@ def globals_datadir(sandbox):
     finally:
         for k, v in old.items():
             setattr(tools.Globals, k, v)
-
-
 # ----------------------------------------------------------------------
 # Tk-Root (Session-Scope)
 # ----------------------------------------------------------------------
@@ -781,16 +806,10 @@ def pytest_runtest_teardown(item, nextitem):
             print(f"\n[teardown-warning] {item.nodeid}: offene Toplevel-Fenster: {titles}")
     except Exception:
         pass
-        
-        
+
+
 # ----------------------------------------------------------------------
 # MiniThumbnail: is_broken / set_broken ergaenzen
-#
-# display_duplicate() in Dateimeister_Duplicates.py ruft
-# thumbnail.is_broken() und myimage.set_broken(...) auf.
-# Die Basisklasse MiniThumbnail (oben) hat diese Methoden nicht.
-# Wir ergaenzen sie hier zentral, damit alle bestehenden Fixtures
-# (mini_thumbnail, raw_thumbnail, video_thumbnail, ...) sie erben.
 # ----------------------------------------------------------------------
 def _mini_thumbnail_is_broken(self):
     return self._broken
@@ -798,9 +817,6 @@ def _mini_thumbnail_is_broken(self):
 def _mini_thumbnail_set_broken(self, b):
     self._broken = bool(b)
 
-# Bei jeder neuen Instanz _broken initialisieren. Wir haengen uns an
-# __init__ der bestehenden Klasse, damit wir MiniThumbnail oben nicht
-# anfassen muessen.
 _MiniThumbnail_orig_init = MiniThumbnail.__init__
 
 def _mini_thumbnail_init(self, *args, **kwargs):
@@ -816,17 +832,10 @@ MiniThumbnail.set_broken = _mini_thumbnail_set_broken
 # Dummy-Support-Caller fuer MyDuplicates
 # ----------------------------------------------------------------------
 class DummySupportCaller:
-    """Minimaler Ersatz fuer Dateimeister_support im MyDuplicates-Test.
-
-    MyDuplicates ruft:
-        caller.button_duplicates.config(state=...)
-        caller.win_duplicates = None
-        caller.stop_all_players()
-    """
+    """Minimaler Ersatz fuer Dateimeister_support im MyDuplicates-Test."""
     def __init__(self, tk_root):
         self.win_duplicates = None
         self.stop_all_players_calls = 0
-        # echtes Tk-Widget, damit .config(state=...) funktioniert
         self.button_duplicates = tk.Button(tk_root, text="duplicates")
 
     def stop_all_players(self):
@@ -836,6 +845,7 @@ class DummySupportCaller:
 @pytest.fixture
 def dummy_support_caller(tk_root):
     return DummySupportCaller(tk_root)
+
 
 # ----------------------------------------------------------------------
 # MiniThumbnail: getPlayer / setPlayer ergaenzen (fuer stop_all_players)
@@ -868,25 +878,14 @@ MiniThumbnail.getPlayer = _mini_thumbnail_get_player
 MiniThumbnail.setPlayer = _mini_thumbnail_set_player
 MiniThumbnail.delete_player = _mini_thumbnail_delete_player
 
+
 # ----------------------------------------------------------------------
 # Globals fuer MyDuplicates
 # ----------------------------------------------------------------------
 @pytest.fixture
 def duplicates_globals(sandbox):
-    """Setzt Globals.imagetype, dict_duplicates, dict_thumbnails.
-
-    Liefert ein dict mit den Quelldateien einer synthetischen Dublette,
-    damit der Test weiss, welche Dateien er in Globals.dict_thumbnails
-    erwarten kann:
-
-        {
-            "target": "CALL_IMG_0001.JPG",
-            "sources": [path1, path2, path3],
-        }
-    """
     import tools
 
-    # drei Testbilder erzeugen (JPEG-Thumbnails)
     from PIL import Image
     sources = []
     for i in range(3):
@@ -907,7 +906,6 @@ def duplicates_globals(sandbox):
     tools.Globals.dict_duplicates = {imagetype: {target: list(sources)}}
     tools.Globals.dict_thumbnails = {imagetype: {}}
 
-    # Fuer jede Quelldatei ein MiniThumbnail in dict_thumbnails legen.
     for p in sources:
         tools.Globals.dict_thumbnails[imagetype][p] = MiniThumbnail(
             p, process_type="JPEG", state=tools.INCLUDE
@@ -928,15 +926,6 @@ def duplicates_globals(sandbox):
 def duplicates_window(
         tk_root, dummy_support_caller, duplicates_globals, globals_event_manager,
         silence_tooltips):
-    """Baut ein MyDuplicates-Fenster mit vorbereiteten Globals.
-
-    Cleanup via close_handler(). Die Fixture liefert ein Tupel
-    (window, caller, duplicates_info):
-
-        window           - das MyDuplicates-Objekt
-        caller           - der DummySupportCaller
-        duplicates_info  - dict aus duplicates_globals (target, sources, imagetype)
-    """
     import Dateimeister_Duplicates as DD
     window = DD.MyDuplicates(caller=dummy_support_caller, debug=False)
     try:
@@ -946,20 +935,17 @@ def duplicates_window(
             window.close_handler()
         except Exception:
             pass
-            
+
+
 # ----------------------------------------------------------------------
 # Duplicates-Fenster with player
 # ----------------------------------------------------------------------
 @pytest.fixture
 def duplicates_window_with_players(duplicates_window):
-    """Wie duplicates_window, aber display_duplicate wurde aufgerufen,
-    und an die Duplikat-Thumbnails sind FakePlayer gehaengt."""
     win, caller, info = duplicates_window
     win.display_duplicate(info["target"])
     imagetype = info["imagetype"]
     thumbs = win.thumbnails_duplicates[imagetype]
-    # Alle bis auf den ersten bekommen einen laufenden Player.
-    # Der erste bekommt einen pausierten Player.
     players = []
     for i, t in enumerate(thumbs):
         p = FakePlayer(file=t.getFile(), running=(i != 0))
@@ -972,20 +958,10 @@ def duplicates_window_with_players(duplicates_window):
             win.close_handler()
         except Exception:
             pass
-            
 
 
 # ----------------------------------------------------------------------
 # Tk-Hilfen fuer Tests mit Hintergrundthreads (tools.DirChecker u.a.)
-#
-#   pump(root, cond, timeout=5.0)  treibt die Tk-Eventloop, bis cond() wahr ist
-#   tk_frame                       Frame als Container fuer Test-Widgets (kein Toplevel)
-#   dirchk                         tools.DirChecker(tk_root); prueft im Teardown, dass
-#                                  keine Hintergrundpruefung mehr laeuft
-#   tk_errors                      NICHT autouse: faengt Exceptions in after()-Callbacks
-#                                  ab und laesst den Test fehlschlagen. Pro Modul mit
-#                                  pytestmark = pytest.mark.usefixtures("tk_errors")
-#                                  oder pro Test als Parameter einschalten.
 # ----------------------------------------------------------------------
 def _pump(root, cond, timeout=5.0):
     end = time.time() + timeout
@@ -1031,8 +1007,7 @@ def dirchk(tk_root):
 @pytest.fixture
 def tk_errors(request):
     """Faengt Exceptions in after()-Callbacks ab (Tk schreibt sie sonst nur nach stderr)
-    und laesst den Test fehlschlagen, wenn welche aufgetreten sind. Tests ohne tk_root
-    sind nicht betroffen (und brauchen kein Display)."""
+    und laesst den Test fehlschlagen, wenn welche aufgetreten sind."""
     if "tk_root" not in request.fixturenames:
         yield []
         return
@@ -1045,16 +1020,10 @@ def tk_errors(request):
     finally:
         root.report_callback_exception = old
         assert errors == [], "Exceptions in Tk-Callbacks: %s" % errors
-        
-        
+
+
 # ----------------------------------------------------------------------
 # Ablauftest: echte Ini, echte Config-XML, echter init()-Weg
-#
-# indir ist der Vorrat direkt (wird vom Dateimeister jederzeit
-# reproduziert). outdir, datadir, config_xml und ini liegen in der
-# Sandbox und werden nach dem Test weggeworfen. Die Original-
-# verzeichnisse (Dateimeister/, Dateimeister-Testdaten/daten/ und
-# der Vorrat) werden nur gelesen, nie geschrieben.
 # ----------------------------------------------------------------------
 
 VORRAT_INDIR     = os.path.join(TESTDATEN_DIR, "regtest", "regtest-images")
@@ -1102,15 +1071,7 @@ def _build_test_config_xml(real_config_xml, out_xml, indir, outdir,
 
 @pytest.fixture
 def journey_dirs(sandbox):
-    """Baut die Sandbox fuer einen Ablauftest.
-
-    indir ist der Vorrat direkt (wird vom Dateimeister jederzeit
-    reproduziert). outdir, datadir, config_xml und ini liegen in der
-    Sandbox und werden nach dem Test weggeworfen.
-
-    Diatisch-Pfade werden NICHT umgebogen: der Ablauftest nutzt
-    Diatisch nicht, und init() schreibt nicht in die Diatisch-Config-XML.
-    """
+    """Baut die Sandbox fuer einen Ablauftest."""
     if not os.path.isdir(VORRAT_INDIR):
         pytest.skip("Vorrat fehlt: %s" % VORRAT_INDIR)
     if not os.path.isfile(INI_ORIG):
@@ -1122,18 +1083,15 @@ def journey_dirs(sandbox):
 
     ini_text = open(INI_ORIG, encoding="utf-8").read()
 
-    # Templates in die Sandbox kopieren (immer die aktuellen)
     templatefile_orig = _read_ini_value(INI_ORIG, "misc", "templatefile")
     templatefile_dst = os.path.join(sandbox.root, "templates.txt")
     shutil.copy(templatefile_orig, templatefile_dst)
 
-    # Test-Config-XML bauen (Kamera OTHER mit frischen indir/outdir)
     real_config_xml = _read_ini_value(INI_ORIG, "misc", "config_files_xml")
     config_xml_tmp = os.path.join(sandbox.xml, "config.xml")
     _build_test_config_xml(real_config_xml, config_xml_tmp,
                             indir, outdir, TEST_CAMERA_NAME)
 
-    # Nur die Pfade umbiegen, die der Test braucht
     ini_text = ini_text.replace(real_config_xml, config_xml_tmp)
     ini_text = ini_text.replace(templatefile_orig, templatefile_dst)
     ini_text = ini_text.replace(
@@ -1154,32 +1112,12 @@ def journey_dirs(sandbox):
         "ini":        ini_dst,
     }
 
+
 @pytest.fixture
 def journey_app(sandbox, journey_dirs, monkeypatch, tk_root):
     """Baut ein echtes Dateimeister_support-Fenster ueber den normalen
     init()-Weg. Verwendet ein tk.Toplevel auf dem session-weiten
-    tk_root, damit im Prozess nur EINE tk.Tk()-Instanz existiert.
-
-    Warum Toplevel statt Tk:
-        Mehrere tk.Tk()-Instanzen im selben Prozess hinterlassen einen
-        inkonsistenten Tk-Zustand (Ressourcenpfade, _default_root,
-        _tkinter-Caches). Nachfolgende tk.Tk()-Aufrufe koennen dann mit
-        "Can't find a usable tk.tcl" scheitern, was in der tk_root-
-        Fixture als "Kein Display" fehlinterpretiert wird. Ein Toplevel
-        auf dem session-weiten Root vermeidet das strukturell.
-
-    Setzt Globals nach dem Test zurueck, damit andere Tests nicht
-    die Sandbox-Werte sehen. Attribute, die vor dem Test noch nicht
-    existierten, werden nach dem Test entfernt (statt auf None gesetzt).
-
-    Wichtig: Globals.thumbnails / dict_thumbnails / dict_duplicates
-    enthalten MyThumbnail-Objekte, die ImageTk.PhotoImage halten.
-    Diese PhotoImage-Objekte gehoeren zu my_root. Wenn sie nach dem
-    Test in Globals stehen bleiben, versucht der naechste Test, sie in
-    seinem eigenen Tk-Root zu zeichnen, was mit
-    'image "pyimageN" doesn't exist' scheitert. Deshalb werden diese
-    Globals VOR my_root.destroy() geleert.
-    """
+    tk_root, damit im Prozess nur EINE tk.Tk()-Instanz existiert."""
     import tkinter as tk
     import tools
 
@@ -1190,9 +1128,6 @@ def journey_app(sandbox, journey_dirs, monkeypatch, tk_root):
               "uncomment", "imagetype", "imagetypes_selected"):
         saved_globals[k] = getattr(tools.Globals, k, _MISSING)
 
-    # Kein eigenes tk.Tk() mehr: Toplevel auf dem session-weiten Root.
-    # Damit gibt es pro Prozess nur eine Tk-Instanz, und _default_root
-    # wird nicht angetastet.
     my_root = tk.Toplevel(tk_root)
     my_root.withdraw()
 
@@ -1208,25 +1143,17 @@ def journey_app(sandbox, journey_dirs, monkeypatch, tk_root):
         except Exception:
             pass
 
-        # PhotoImage-Referenzen aus Globals entfernen, BEVOR my_root
-        # zerstoert wird. Sonst versucht der naechste Test, diese Bilder
-        # in seinem eigenen Tk-Root zu zeichnen, was mit
-        # 'image "pyimageN" doesn't exist' scheitert.
         tools.Globals.thumbnails = {}
         tools.Globals.dict_thumbnails = {}
         tools.Globals.dict_duplicates = {}
         tools.Globals.dict_duplicates_sourcefiles = {}
         tools.Globals.list_result_diatisch = []
-        # EventManager zuruecksetzen: die Listener (MyDuplicates,
-        # MyFSImage, MyFSVideo) zeigen auf zerstoerte Objekte.
         tools.Globals.eventManager = tools.EventManager()
 
         try:
             my_root.destroy()
         except tk.TclError:
             pass
-        # _default_root muss NICHT restauriert werden: wir haben es nicht
-        # angetastet. saved_default_root entfaellt deshalb komplett.
 
         for k, v in saved_globals.items():
             if v is _MISSING:
@@ -1241,17 +1168,7 @@ def journey_app(sandbox, journey_dirs, monkeypatch, tk_root):
 # ----------------------------------------------------------------------
 @pytest.fixture
 def exec_scripts(sandbox):
-    """Legt drei Mini-Cmd-Skripte (copy, delete, delrelpath) in der Sandbox an.
-
-    Liefert ein dict:
-        {
-            "copy":       Pfad der Copy-Cmd-Datei,
-            "delete":     Pfad der Delete-Cmd-Datei,
-            "delrelpath": Pfad der Delrelpath-Cmd-Datei,
-            "datadir":    sandbox.datadir,
-            "cmd_subdir": "daten/cmd",
-        }
-    """
+    """Legt drei Mini-Cmd-Skripte (copy, delete, delrelpath) in der Sandbox an."""
     cmd_subdir = "daten/cmd"
     cmd_dir = os.path.join(sandbox.datadir, "daten", "cmd")
     os.makedirs(cmd_dir, exist_ok=True)
@@ -1273,26 +1190,20 @@ def exec_scripts(sandbox):
         "cmd_subdir": cmd_subdir,
     }
 
+
 def _make_exec_window(tk_root, scripts, with_delrelpath):
     """Hilfsfunktion: baut ein MyExecWindow mit den uebergebenen
     Skript-Pfaden und gibt es zurueck. Kein Cleanup hier - das macht
-    die aufrufende Fixture.
-
-    Die drei neuen Parameter dict_target_count, dict_source_target und
-    dup_key werden mit leeren Defaults belegt: die Tests pruefen den
-    UI-Aufbau und den exec_handler, nicht die Plausibilitaetspruefung.
-    count_expected_copies liefert dann 0/0/0, was fuer die Tests
-    ausreicht.
-    """
+    die aufrufende Fixture."""
     import Dateimeister_exec as DE
     return DE.MyExecWindow(
         pmain=None,
         datadir=scripts["datadir"],
         cmd_files_subdir=scripts["cmd_subdir"],
         imagetype="JPEG",
-        dict_target_count={},          # leer -> keine erwarteten Kopien
-        dict_source_target={},          # leer -> keine Quellen
-        dup_key=lambda p: p,            # Identitaet reicht fuer den Test
+        dict_target_count={},
+        dict_source_target={},
+        dup_key=lambda p: p,
         copyscript=scripts["copy"],
         deletescript=scripts["delete"],
         delrelpathscript=scripts["delrelpath"] if with_delrelpath else None,
@@ -1319,20 +1230,17 @@ def exec_window_factory(tk_root, exec_scripts):
             except Exception:
                 pass
 
-                
+
 @pytest.fixture(scope="session")
 def program_dir():
     """Pfad zum Dateimeister-Programmverzeichnis (für statische Checks)."""
     return PROGRAM_DIR
-    
-    
+
+
 # ----------------------------------------------------------------------
 # Sicherheitsnetz ans Ende: test_journey_safety.py laeuft NACH allen
 # anderen Tests, damit es beweisen kann, dass die GESAMTE Suite die
 # reale Umgebung unangetastet laesst (nicht nur die Tests davor).
-#
-# Nur EINMAL pro Lauf (nicht pro Test), weil _dir_fingerprint rekursiv
-# hasht und bei jedem Test die Suite um Sekunden verlangsamen wuerde.
 # ----------------------------------------------------------------------
 _LAST_TEST_FILES = ("test_journey_safety.py::",)
 
@@ -1347,7 +1255,6 @@ def pytest_collection_modifyitems(config, items):
         else:
             others.append(item)
     items[:] = others + last
-    
-    
-    
-    
+	
+		
+		

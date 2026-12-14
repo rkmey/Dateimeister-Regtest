@@ -17,3 +17,7 @@ Desktop.ini
 # Logs
 *.log
 regtest-images/
+
+# fotos
+fotos/
+fotos_target/
