@@ -21,3 +21,8 @@ regtest-images/
 # fotos
 fotos/
 fotos_target/
+
+#VS
+.vs/
+TestResults/
+regtest.pyproj
