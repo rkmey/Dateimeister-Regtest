@@ -15,31 +15,12 @@ import pytest
 import tools
 
 
-def _setup_camera_and_types(app, camera="OTHER", types=("JPEG",)):
-    """Setzt Kamera und Typ-Auswahl im Main Window, wie es der User
-    ueber den Kamera-Dialog tun wuerde."""
-    app.o_camera.delete(0, "end")
-    app.o_camera.insert(0, camera)
-
-    app.dict_cameras, app.dict_subdirs, app.dict_process_image = \
-        app.get_camera_xml(camera=camera)
-
-    app.lb_gen.delete(0, "end")
-    for t in app.dict_cameras.get(camera, {}):
-        app.lb_gen.insert("end", t)
-    app.dict_gen_files_keys = list(app.dict_cameras.get(camera, {}))
-    for i, t in enumerate(app.dict_gen_files_keys):
-        if t in types:
-            app.lb_gen.selection_set(i)
-    app.imagetypes_click_order = [
-        i for i, t in enumerate(app.dict_gen_files_keys) if t in types]
-
-
 # ======================================================================
 # Der Ablauftest
 # ======================================================================
 
-def test_journey_generate_duplicates_then_addrelpath(journey_app):
+def test_journey_generate_duplicates_then_addrelpath(journey_app,
+                                                     journey_setup):
     """Ablauf wie vom User:
 
     1. Kamera OTHER, Typen JPEG, RAW, VIDEO.
@@ -50,8 +31,7 @@ def test_journey_generate_duplicates_then_addrelpath(journey_app):
     """
     app = journey_app
 
-    _setup_camera_and_types(app, camera="OTHER",
-                            types=("JPEG", "RAW", "VIDEO"))
+    journey_setup(app, camera="OTHER", types=("JPEG", "RAW", "VIDEO"))
 
     # 1. Generate
     app.Button_generate_pressed()

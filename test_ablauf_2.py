@@ -69,42 +69,12 @@ def _outdir_files(outdir):
     return result
 
 
-def _setup_camera_and_types(app, camera, types):
-    """Setzt Kamera und Typ-Auswahl im Main Window, wie es der User
-    ueber den Kamera-Dialog tun wuerde.
-
-    Bewusst hier dupliziert statt aus test_ablauf_1 importiert: regtest ist
-    ein Paket, pytest importiert die Module also als regtest.test_ablauf_N.
-    Ein Top-Level-Import wuerde je nach Aufrufort fehlschlagen oder das
-    Modul ein zweites Mal laden.
-    """
-    app.o_camera.delete(0, "end")
-    app.o_camera.insert(0, camera)
-
-    app.dict_cameras, app.dict_subdirs, app.dict_process_image = \
-        app.get_camera_xml(camera=camera)
-
-    app.lb_gen.delete(0, "end")
-    for t in app.dict_cameras.get(camera, {}):
-        app.lb_gen.insert("end", t)
-    app.dict_gen_files_keys = list(app.dict_cameras.get(camera, {}))
-    for i, t in enumerate(app.dict_gen_files_keys):
-        if t in types:
-            app.lb_gen.selection_set(i)
-    app.imagetypes_click_order = [
-        i for i, t in enumerate(app.dict_gen_files_keys) if t in types]
-
-
-def _setup_camera_and_types_jpeg(app):
-    """Setzt Kamera/Typen wie der User ueber den Kamera-Dialog."""
-    _setup_camera_and_types(app, camera="OTHER", types=JOURNEY_TYPES)
-
-
 # ======================================================================
 # Der Ablauftest
 # ======================================================================
 
-def test_journey_generate_resolve_duplicate_then_exec(journey_app, journey_dirs):
+def test_journey_generate_resolve_duplicate_then_exec(
+        journey_app, journey_dirs, journey_setup):
     """Ablauf wie vom User:
 
     1. Kamera OTHER, Typ JPEG.
@@ -118,7 +88,7 @@ def test_journey_generate_resolve_duplicate_then_exec(journey_app, journey_dirs)
     app = journey_app
 
     # Typ-Auswahl setzen; Globals.imagetype entsteht erst im Generate.
-    _setup_camera_and_types_jpeg(app)
+    journey_setup(app, camera="OTHER", types=JOURNEY_TYPES)
 
     # --- 1. Generate ------------------------------------------------
     app.Button_generate_pressed()

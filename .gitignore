@@ -26,3 +26,4 @@ fotos_target/
 .vs/
 TestResults/
 regtest.pyproj
+regtest.slnx

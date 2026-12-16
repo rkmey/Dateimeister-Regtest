@@ -26,7 +26,8 @@ def _dir_fingerprint(path):
     return h.hexdigest()
 
 
-def test_journey_does_not_touch_real_datadir(journey_app, journey_dirs):
+def test_journey_does_not_touch_real_datadir(
+        journey_app, journey_dirs, journey_setup):
     """Das echte Datenverzeichnis bleibt unveraendert."""
     real_datadir = os.path.join(TESTDATEN_DIR, "daten")
     if not os.path.isdir(real_datadir):
@@ -35,20 +36,7 @@ def test_journey_does_not_touch_real_datadir(journey_app, journey_dirs):
     before = _dir_fingerprint(real_datadir)
 
     app = journey_app
-    app.o_camera.delete(0, "end")
-    app.o_camera.insert(0, "OTHER")
-    app.dict_cameras, app.dict_subdirs, app.dict_process_image = \
-        app.get_camera_xml(camera="OTHER")
-    app.lb_gen.delete(0, "end")
-    for t in app.dict_cameras.get("OTHER", {}):
-        app.lb_gen.insert("end", t)
-    app.dict_gen_files_keys = list(app.dict_cameras.get("OTHER", {}))
-    for i, t in enumerate(app.dict_gen_files_keys):
-        if t in ("JPEG", "RAW", "VIDEO"):
-            app.lb_gen.selection_set(i)
-    app.imagetypes_click_order = [
-        i for i, t in enumerate(app.dict_gen_files_keys)
-        if t in ("JPEG", "RAW", "VIDEO")]
+    journey_setup(app, camera="OTHER", types=("JPEG", "RAW", "VIDEO"))
 
     app.Button_generate_pressed()
     app.root.update_idletasks()
@@ -59,7 +47,9 @@ def test_journey_does_not_touch_real_datadir(journey_app, journey_dirs):
         "fehlerhaft umgebogen." % real_datadir)
 
 
-def test_journey_does_not_touch_vorrat(journey_app, journey_dirs):
+@pytest.mark.journey_vorrat
+def test_journey_does_not_touch_vorrat(
+        journey_app, journey_dirs, journey_setup):
     """Der Vorrat bleibt unveraendert (indir wird vom Generator nur gelesen)."""
     if not os.path.isdir(VORRAT_INDIR):
         pytest.skip("Vorrat fehlt: %s" % VORRAT_INDIR)
@@ -67,20 +57,7 @@ def test_journey_does_not_touch_vorrat(journey_app, journey_dirs):
     before = _dir_fingerprint(VORRAT_INDIR)
 
     app = journey_app
-    app.o_camera.delete(0, "end")
-    app.o_camera.insert(0, "OTHER")
-    app.dict_cameras, app.dict_subdirs, app.dict_process_image = \
-        app.get_camera_xml(camera="OTHER")
-    app.lb_gen.delete(0, "end")
-    for t in app.dict_cameras.get("OTHER", {}):
-        app.lb_gen.insert("end", t)
-    app.dict_gen_files_keys = list(app.dict_cameras.get("OTHER", {}))
-    for i, t in enumerate(app.dict_gen_files_keys):
-        if t in ("JPEG", "RAW", "VIDEO"):
-            app.lb_gen.selection_set(i)
-    app.imagetypes_click_order = [
-        i for i, t in enumerate(app.dict_gen_files_keys)
-        if t in ("JPEG", "RAW", "VIDEO")]
+    journey_setup(app, camera="OTHER", types=("JPEG", "RAW", "VIDEO"))
 
     app.Button_generate_pressed()
     app.root.update_idletasks()

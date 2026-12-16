@@ -1030,6 +1030,41 @@ VORRAT_INDIR     = os.path.join(TESTDATEN_DIR, "regtest", "regtest-images")
 INI_ORIG         = os.path.join(PROGRAM_DIR, "Dateimeister.ini")
 TEST_CAMERA_NAME = "OTHER"
 
+# Real Vorrat files copied into a sandbox indir for journey tests. Each
+# entry is (source relative to VORRAT_INDIR, destination relative to the
+# sandbox indir). The pairs share identical content and the same basename
+# in nested folders, so the generator deterministically sees true
+# duplicates for JPEG, RAW and VIDEO. Real files are copied (shutil.copy2)
+# so image/video metadata stays valid.
+DUPLICATE_INDIR_FILES = (
+    ("jpeg/IMG_2271.JPG", "jpeg/IMG_2271.JPG"),
+    ("jpeg/aa/bb/cc/IMG_2271.JPG", "jpeg/aa/IMG_2271.JPG"),
+    ("raw/PIC_Z7_DSC_2420.NEF", "raw/PIC_Z7_DSC_2420.NEF"),
+    ("raw/aa/PIC_Z7_DSC_2420.NEF", "raw/aa/PIC_Z7_DSC_2420.NEF"),
+    ("video/IMG_9526.mp4", "video/IMG_9526.mp4"),
+    ("video/bearbeitet/IMG_9526.mp4", "video/bearbeitet/IMG_9526.mp4"),
+)
+
+
+def _build_duplicate_indir(sandbox):
+    """Copies the DUPLICATE_INDIR_FILES from the Vorrat into a fresh sandbox
+    indir and returns its path. Raises Skip if any source file is missing,
+    because then the duplicate setup would silently become meaningless."""
+    missing = [
+        src_rel for src_rel, _dst_rel in DUPLICATE_INDIR_FILES
+        if not os.path.isfile(os.path.join(VORRAT_INDIR, *src_rel.split("/")))
+    ]
+    if missing:
+        pytest.skip("Vorrat unvollstaendig, fehlt: %s" % (missing,))
+
+    indir = os.path.join(sandbox.root, "indir")
+    for src_rel, dst_rel in DUPLICATE_INDIR_FILES:
+        src = os.path.join(VORRAT_INDIR, *src_rel.split("/"))
+        dst = os.path.join(indir, *dst_rel.split("/"))
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copy2(src, dst)
+    return indir
+
 
 def _read_ini_value(ini_path, section, key):
     """Liest einen einzelnen Wert aus der Ini, ohne sie zu validieren."""
@@ -1070,14 +1105,24 @@ def _build_test_config_xml(real_config_xml, out_xml, indir, outdir,
 
 
 @pytest.fixture
-def journey_dirs(sandbox):
-    """Baut die Sandbox fuer einen Ablauftest."""
-    if not os.path.isdir(VORRAT_INDIR):
-        pytest.skip("Vorrat fehlt: %s" % VORRAT_INDIR)
+def journey_dirs(sandbox, request):
+    """Baut die Sandbox fuer einen Ablauftest.
+
+    Default: indir is a small deterministic sandbox copy of real Vorrat
+    files (with duplicate basenames), so journeys no longer depend on what
+    currently sits in the Vorrat. Tests marked with `journey_vorrat` use
+    the real Vorrat as indir instead (see test_journey_safety).
+    """
     if not os.path.isfile(INI_ORIG):
         pytest.skip("Ini fehlt: %s" % INI_ORIG)
 
-    indir  = VORRAT_INDIR  # A: Vorrat direkt
+    if request.node.get_closest_marker("journey_vorrat"):
+        if not os.path.isdir(VORRAT_INDIR):
+            pytest.skip("Vorrat fehlt: %s" % VORRAT_INDIR)
+        indir = VORRAT_INDIR
+    else:
+        indir = _build_duplicate_indir(sandbox)
+
     outdir = os.path.join(sandbox.root, "outdir")
     os.makedirs(outdir, exist_ok=True)
 
@@ -1163,6 +1208,30 @@ def journey_app(sandbox, journey_dirs, monkeypatch, tk_root):
                 setattr(tools.Globals, k, v)
 
 
+@pytest.fixture
+def journey_setup():
+    """Returns a callable that sets camera and type selection in the main
+    window, like the user would via the camera dialog."""
+    def _setup(app, camera="OTHER", types=("JPEG",)):
+        app.o_camera.delete(0, "end")
+        app.o_camera.insert(0, camera)
+
+        app.dict_cameras, app.dict_subdirs, app.dict_process_image = \
+            app.get_camera_xml(camera=camera)
+
+        app.lb_gen.delete(0, "end")
+        for t in app.dict_cameras.get(camera, {}):
+            app.lb_gen.insert("end", t)
+        app.dict_gen_files_keys = list(app.dict_cameras.get(camera, {}))
+        for i, t in enumerate(app.dict_gen_files_keys):
+            if t in types:
+                app.lb_gen.selection_set(i)
+        app.imagetypes_click_order = [
+            i for i, t in enumerate(app.dict_gen_files_keys) if t in types]
+
+    return _setup
+
+
 # ----------------------------------------------------------------------
 # Exec-Fenster (Dateimeister_exec.MyExecWindow)
 # ----------------------------------------------------------------------
@@ -1243,6 +1312,15 @@ def program_dir():
 # reale Umgebung unangetastet laesst (nicht nur die Tests davor).
 # ----------------------------------------------------------------------
 _LAST_TEST_FILES = ("test_journey_safety.py::",)
+
+
+def pytest_configure(config):
+    """Registriert den Marker fuer Ablauftests, die gegen den echten Vorrat
+    laufen muessen (siehe journey_dirs)."""
+    config.addinivalue_line(
+        "markers",
+        "journey_vorrat: journey test runs against the real Vorrat indir",
+    )
 
 
 def pytest_collection_modifyitems(config, items):
