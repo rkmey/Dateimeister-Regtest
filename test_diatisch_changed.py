@@ -97,8 +97,10 @@ def _make_stub(source_selected=(1, 0), target_selected=(1,),
     stub.Label_process_id = _FakeLabel()
     stub.win_processlist = None
     stub.debug = False
-    # historize_process calls self._changed(...)
+    # historize_process calls self._changed(...) and self._copy_myimage(...)
     stub._changed = lambda pid: DIAT.Diatisch._changed(stub, pid)
+    stub._copy_myimage = lambda img, canvas=None: \
+        DIAT.Diatisch._copy_myimage(stub, img, canvas)
     return stub
 
 
